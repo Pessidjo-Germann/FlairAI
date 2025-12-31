@@ -4,13 +4,14 @@ import { useState, useRef } from "react";
 import Link from "next/link";
 import Image from "next/image";
 
-type Tool = "none" | "crop" | "filter" | "adjust" | "ai-enhance" | "bg-remove" | "object-remove";
+type Tool = "none" | "crop" | "filter" | "adjust" | "ai-enhance" | "bg-remove" | "object-remove" | "ai-prompt";
 type Filter = "none" | "grayscale" | "sepia" | "vintage" | "vivid" | "warm" | "cool";
 
 export default function PhotoEditor() {
   const [uploadedImage, setUploadedImage] = useState<string | null>(null);
   const [selectedTool, setSelectedTool] = useState<Tool>("none");
   const [selectedFilter, setSelectedFilter] = useState<Filter>("none");
+  const [aiPrompt, setAiPrompt] = useState("");
   const [adjustments, setAdjustments] = useState({
     brightness: 100,
     contrast: 100,
@@ -24,6 +25,7 @@ export default function PhotoEditor() {
     { id: "crop", name: "Recadrer", icon: "✂️", description: "Recadrer l'image" },
     { id: "filter", name: "Filtres", icon: "🎨", description: "Appliquer des filtres" },
     { id: "adjust", name: "Ajuster", icon: "🎚️", description: "Luminosité, contraste, etc." },
+    { id: "ai-prompt", name: "IA Prompt", icon: "🤖", description: "Modifier avec prompt personnalisé" },
     { id: "ai-enhance", name: "Améliorer IA", icon: "✨", description: "Amélioration automatique" },
     { id: "bg-remove", name: "Retirer Fond", icon: "🖼️", description: "Supprimer l'arrière-plan" },
     { id: "object-remove", name: "Retirer Objet", icon: "🔮", description: "Supprimer des objets" },
@@ -330,6 +332,82 @@ export default function PhotoEditor() {
                       onChange={(e) => handleAdjustmentChange("blur", Number(e.target.value))}
                       className="w-full"
                     />
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* AI Prompt Tool */}
+            {selectedTool === "ai-prompt" && (
+              <div className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-800">
+                <h2 className="mb-4 text-lg font-semibold text-gray-900 dark:text-white">
+                  IA Prompt Personnalisé
+                </h2>
+                <p className="mb-4 text-sm text-gray-600 dark:text-gray-400">
+                  Décrivez précisément ce que vous voulez que l'IA fasse avec votre image
+                </p>
+                <textarea
+                  placeholder="Ex: Rendre l'image plus lumineuse et ajouter un effet de coucher de soleil, ou changer la couleur du ciel en bleu profond..."
+                  value={aiPrompt}
+                  onChange={(e) => setAiPrompt(e.target.value)}
+                  rows={6}
+                  className="w-full rounded-lg border border-gray-300 bg-white px-4 py-3 text-gray-900 placeholder-gray-500 focus:border-purple-500 focus:outline-none focus:ring-2 focus:ring-purple-500/20 dark:border-gray-700 dark:bg-gray-900 dark:text-white dark:placeholder-gray-500"
+                />
+                <button
+                  onClick={async () => {
+                    if (!uploadedImage || !aiPrompt.trim()) {
+                      alert("Veuillez uploader une image et décrire votre modification");
+                      return;
+                    }
+                    setIsProcessing(true);
+                    try {
+                      const response = await fetch("/api/enhance-photo", {
+                        method: "POST",
+                        headers: { "Content-Type": "application/json" },
+                        body: JSON.stringify({
+                          image: uploadedImage,
+                          action: "custom",
+                          prompt: aiPrompt,
+                        }),
+                      });
+                      const data = await response.json();
+                      if (response.ok) {
+                        setUploadedImage(data.processedImage);
+                      } else {
+                        alert(`Erreur: ${data.error}`);
+                      }
+                    } catch (error: any) {
+                      alert(`Erreur: ${error.message}`);
+                    } finally {
+                      setIsProcessing(false);
+                    }
+                  }}
+                  disabled={!uploadedImage || !aiPrompt.trim()}
+                  className="mt-4 w-full rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-3 font-semibold text-white shadow-lg transition-transform hover:scale-105 disabled:opacity-50 disabled:hover:scale-100"
+                >
+                  Appliquer la Modification IA
+                </button>
+                <div className="mt-4 space-y-2">
+                  <p className="text-xs font-semibold text-gray-700 dark:text-gray-300">Exemples de prompts:</p>
+                  <div className="space-y-1">
+                    <button
+                      onClick={() => setAiPrompt("Rendre l'image plus lumineuse et améliorer les couleurs")}
+                      className="w-full rounded bg-gray-100 px-3 py-2 text-left text-xs text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    >
+                      💡 Améliorer luminosité et couleurs
+                    </button>
+                    <button
+                      onClick={() => setAiPrompt("Ajouter un effet de coucher de soleil avec des tons orange et dorés")}
+                      className="w-full rounded bg-gray-100 px-3 py-2 text-left text-xs text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    >
+                      🌅 Effet coucher de soleil
+                    </button>
+                    <button
+                      onClick={() => setAiPrompt("Transformer en style peinture artistique")}
+                      className="w-full rounded bg-gray-100 px-3 py-2 text-left text-xs text-gray-700 hover:bg-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:hover:bg-gray-600"
+                    >
+                      🎨 Style peinture artistique
+                    </button>
                   </div>
                 </div>
               </div>

@@ -7,7 +7,7 @@ const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
 export async function POST(request: NextRequest) {
   try {
     const body = await request.json();
-    const { image, action } = body;
+    const { image, action, prompt: customPrompt } = body;
 
     // Validate required fields
     if (!image) {
@@ -19,7 +19,7 @@ export async function POST(request: NextRequest) {
 
     if (!action) {
       return NextResponse.json(
-        { error: "Action is required (enhance, remove-bg, remove-object)" },
+        { error: "Action is required (enhance, remove-bg, remove-object, custom)" },
         { status: 400 }
       );
     }
@@ -44,9 +44,18 @@ export async function POST(request: NextRequest) {
       case "remove-object":
         prompt = "Remove unwanted objects from this image while intelligently filling in the background to make it look natural and seamless.";
         break;
+      case "custom":
+        if (!customPrompt || customPrompt.trim() === "") {
+          return NextResponse.json(
+            { error: "Custom prompt is required when using custom action" },
+            { status: 400 }
+          );
+        }
+        prompt = customPrompt;
+        break;
       default:
         return NextResponse.json(
-          { error: "Invalid action. Supported: enhance, remove-bg, remove-object" },
+          { error: "Invalid action. Supported: enhance, remove-bg, remove-object, custom" },
           { status: 400 }
         );
     }
