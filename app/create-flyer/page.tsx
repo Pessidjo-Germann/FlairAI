@@ -54,11 +54,35 @@ export default function CreateFlyer() {
 
   const handleGenerate = async () => {
     setIsGenerating(true);
-    // TODO: Intégrer Gemini Nano Banana API
-    setTimeout(() => {
+
+    try {
+      const response = await fetch("/api/generate-flyer", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          title: formData.title,
+          keywords: formData.keywords,
+          eventDetails: formData.eventDetails,
+          style: selectedStyle,
+          aspectRatio: selectedRatio,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Failed to generate flyer");
+      }
+
+      setGeneratedFlyer(data.imageUrl);
+    } catch (error: any) {
+      console.error("Error generating flyer:", error);
+      alert(`Erreur: ${error.message}\n\nAssurez-vous d'avoir configuré votre clé API Gemini dans .env.local`);
+    } finally {
       setIsGenerating(false);
-      setGeneratedFlyer("preview");
-    }, 3000);
+    }
   };
 
   return (
