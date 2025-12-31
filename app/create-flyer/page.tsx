@@ -3,6 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
+import { flyerTemplates, FlyerTemplate } from "../config/flyer-templates";
 
 type StyleType = "modern" | "minimal" | "vibrant" | "professional" | "creative" | "elegant";
 type AspectRatio = "1:1" | "3:4" | "4:3" | "9:16" | "16:9";
@@ -20,6 +21,8 @@ export default function CreateFlyer() {
   const [styleImages, setStyleImages] = useState<File[]>([]);
   const [isGenerating, setIsGenerating] = useState(false);
   const [generatedFlyer, setGeneratedFlyer] = useState<string | null>(null);
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [selectedTemplate, setSelectedTemplate] = useState<FlyerTemplate | null>(null);
 
   const styles = [
     { id: "modern", name: "Modern", icon: "⚡" },
@@ -52,6 +55,18 @@ export default function CreateFlyer() {
     }
   };
 
+  const applyTemplate = (template: FlyerTemplate) => {
+    setSelectedTemplate(template);
+    setFormData({
+      title: template.prefilledData.title,
+      keywords: template.prefilledData.keywords,
+      eventDetails: template.prefilledData.eventDetails,
+    });
+    setSelectedStyle(template.prefilledData.style as StyleType);
+    setSelectedRatio(template.prefilledData.aspectRatio as AspectRatio);
+    setShowTemplates(false);
+  };
+
   const handleGenerate = async () => {
     setIsGenerating(true);
 
@@ -67,6 +82,7 @@ export default function CreateFlyer() {
           eventDetails: formData.eventDetails,
           style: selectedStyle,
           aspectRatio: selectedRatio,
+          templateId: selectedTemplate?.id, // Send template ID for optimized prompting
         }),
       });
 
@@ -121,6 +137,104 @@ export default function CreateFlyer() {
           <p className="text-lg text-gray-600 dark:text-gray-400">
             Décrivez votre flyer et laissez l'IA faire le reste
           </p>
+        </div>
+
+        {/* Template Selection */}
+        <div className="mb-8">
+          <div className="flex items-center justify-between mb-4">
+            <h2 className="text-2xl font-semibold text-gray-900 dark:text-white">
+              {showTemplates ? "Choisir un Template" : "Démarrage Rapide"}
+            </h2>
+            <button
+              onClick={() => setShowTemplates(!showTemplates)}
+              className="flex items-center gap-2 rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-4 py-2 text-sm font-semibold text-white shadow-md transition-transform hover:scale-105"
+            >
+              {showTemplates ? (
+                <>
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                  Fermer
+                </>
+              ) : (
+                <>
+                  <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
+                  </svg>
+                  Templates Pré-remplis
+                </>
+              )}
+            </button>
+          </div>
+
+          {showTemplates ? (
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+              {flyerTemplates.map((template) => (
+                <button
+                  key={template.id}
+                  onClick={() => applyTemplate(template)}
+                  className={`group rounded-xl border-2 bg-white p-4 text-left transition-all hover:scale-105 hover:shadow-xl dark:bg-gray-800 ${
+                    selectedTemplate?.id === template.id
+                      ? "border-purple-600 shadow-lg dark:border-purple-500"
+                      : "border-gray-200 hover:border-purple-400 dark:border-gray-700 dark:hover:border-purple-600"
+                  }`}
+                >
+                  <div className="mb-3 text-4xl">{template.icon}</div>
+                  <h3 className="mb-2 text-lg font-semibold text-gray-900 dark:text-white">
+                    {template.name}
+                  </h3>
+                  <p className="mb-3 text-xs text-gray-600 dark:text-gray-400">
+                    {template.description}
+                  </p>
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-purple-100 px-2 py-1 text-xs font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">
+                      {template.category}
+                    </span>
+                    <span className="text-xs text-gray-500 dark:text-gray-500">
+                      {template.prefilledData.aspectRatio}
+                    </span>
+                  </div>
+                </button>
+              ))}
+            </div>
+          ) : selectedTemplate ? (
+            <div className="rounded-xl border border-purple-200 bg-purple-50 p-4 dark:border-purple-800 dark:bg-purple-900/20">
+              <div className="flex items-center gap-3">
+                <span className="text-3xl">{selectedTemplate.icon}</span>
+                <div className="flex-1">
+                  <h3 className="font-semibold text-gray-900 dark:text-white">
+                    {selectedTemplate.name}
+                  </h3>
+                  <p className="text-sm text-gray-600 dark:text-gray-400">
+                    Template appliqué - Modifiez les champs ci-dessous pour personnaliser
+                  </p>
+                </div>
+                <button
+                  onClick={() => {
+                    setSelectedTemplate(null);
+                    setFormData({ title: "", keywords: "", eventDetails: "" });
+                  }}
+                  className="rounded-lg p-2 text-gray-600 transition-colors hover:bg-white hover:text-gray-900 dark:text-gray-400 dark:hover:bg-gray-800 dark:hover:text-white"
+                >
+                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                  </svg>
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="rounded-xl border-2 border-dashed border-gray-300 bg-gray-50 p-8 text-center dark:border-gray-700 dark:bg-gray-900">
+              <svg className="mx-auto h-12 w-12 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1H5a1 1 0 01-1-1V5zM14 5a1 1 0 011-1h4a1 1 0 011 1v7a1 1 0 01-1 1h-4a1 1 0 01-1-1V5zM4 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1H5a1 1 0 01-1-1v-3zM14 16a1 1 0 011-1h4a1 1 0 011 1v3a1 1 0 01-1 1h-4a1 1 0 01-1-1v-3z" />
+              </svg>
+              <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
+                Aucun template sélectionné
+              </p>
+              <p className="mt-1 text-xs text-gray-500 dark:text-gray-500">
+                Cliquez sur "Templates Pré-remplis" pour choisir un modèle ou remplissez manuellement
+              </p>
+            </div>
+          )}
         </div>
 
         <div className="grid gap-8 lg:grid-cols-2">
@@ -339,8 +453,20 @@ export default function CreateFlyer() {
               <div className="flex items-center justify-center rounded-lg bg-gradient-to-br from-purple-100 to-pink-100 p-12 dark:from-purple-900/30 dark:to-pink-900/30">
                 {generatedFlyer ? (
                   <div className="text-center">
-                    <div className="mb-4 h-96 w-64 rounded-lg bg-white shadow-2xl dark:bg-gray-900"></div>
-                    <button className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-2 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105">
+                    <img
+                      src={generatedFlyer}
+                      alt="Generated Flyer"
+                      className="mb-4 max-h-96 rounded-lg shadow-2xl"
+                    />
+                    <button
+                      onClick={() => {
+                        const link = document.createElement('a');
+                        link.href = generatedFlyer;
+                        link.download = 'flyer.png';
+                        link.click();
+                      }}
+                      className="rounded-lg bg-gradient-to-r from-purple-600 to-pink-600 px-6 py-2 text-sm font-semibold text-white shadow-lg transition-transform hover:scale-105"
+                    >
                       Télécharger
                     </button>
                   </div>

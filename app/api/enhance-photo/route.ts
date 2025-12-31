@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from "next/server";
-import { GoogleGenerativeAI } from "@google/generative-ai";
+import { GoogleGenAI } from "@google/genai";
 
 // Initialize Gemini API
-const genAI = new GoogleGenerativeAI(process.env.GEMINI_API_KEY || "");
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function POST(request: NextRequest) {
   try {
@@ -32,17 +32,17 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    let prompt = "";
+    let promptText = "";
 
     switch (action) {
       case "enhance":
-        prompt = "Enhance this image by improving its quality, sharpness, colors, and overall visual appeal. Make it look professional and vibrant while maintaining natural appearance.";
+        promptText = "Enhance this image by improving its quality, sharpness, colors, and overall visual appeal. Make it look professional and vibrant while maintaining natural appearance.";
         break;
       case "remove-bg":
-        prompt = "Remove the background from this image completely, leaving only the main subject with a transparent background.";
+        promptText = "Remove the background from this image completely, leaving only the main subject with a transparent background.";
         break;
       case "remove-object":
-        prompt = "Remove unwanted objects from this image while intelligently filling in the background to make it look natural and seamless.";
+        promptText = "Remove unwanted objects from this image while intelligently filling in the background to make it look natural and seamless.";
         break;
       case "custom":
         if (!customPrompt || customPrompt.trim() === "") {
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
             { status: 400 }
           );
         }
-        prompt = customPrompt;
+        promptText = customPrompt;
         break;
       default:
         return NextResponse.json(
@@ -60,41 +60,56 @@ export async function POST(request: NextRequest) {
         );
     }
 
-    console.log(`Processing image with action: ${action}`);
+    console.log(`Processing image with action: ${action}, prompt: ${promptText}`);
 
-    // Use Imagen 3 Edit model for image editing
-    const model = genAI.getGenerativeModel({
-      model: "imagen-3.0-capability-001" // Imagen 3 for image editing
+    // Extract base64 data from data URL
+    const base64Data = image.split(",")[1];
+
+    // Create chat with image generation/editing model
+    const chat = ai.chats.create({
+      model: "gemini-3-pro-image-preview",
+      config: {
+        responseModalities: ['TEXT', 'IMAGE'],
+      },
     });
 
-    // Process image with AI
-    // Note: This is a placeholder - actual implementation depends on Gemini API's image editing capabilities
-    const result = await model.generateContent({
-      contents: [{
-        role: "user",
-        parts: [
-          {
-            text: prompt
-          },
-          {
-            inlineData: {
-              mimeType: "image/jpeg",
-              data: image.split(",")[1] // Remove data:image/jpeg;base64, prefix
-            }
-          }
-        ]
-      }],
-      generationConfig: {
-        temperature: 0.4,
+    // Build message with image and prompt
+    const message = {
+      message: promptText,
+      media: [
+        {
+          mimeType: "image/jpeg",
+          data: base64Data,
+        },
+      ],
+    };
+
+    // Send message to process image
+    const response = await chat.sendMessage(message);
+
+    // Extract processed image data from response
+    let processedImageBase64 = null;
+    let responseText = "";
+
+    for (const part of response.candidates[0].content.parts) {
+      if (part.text) {
+        responseText += part.text;
+      } else if (part.inlineData) {
+        processedImageBase64 = part.inlineData.data;
       }
-    });
+    }
 
-    const response = result.response;
-    const processedImage = response.text();
+    if (!processedImageBase64) {
+      return NextResponse.json(
+        { error: "No processed image was returned. Please try again." },
+        { status: 500 }
+      );
+    }
 
     return NextResponse.json({
       success: true,
-      processedImage: processedImage,
+      processedImage: `data:image/png;base64,${processedImageBase64}`,
+      description: responseText,
       action: action,
     });
 
